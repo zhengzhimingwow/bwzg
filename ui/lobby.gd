@@ -354,9 +354,9 @@ func _build_camp() -> void:
 		var a: float = TAU * float(i) / 9.0
 		_add_sphere(fp + Vector3(cos(a) * 0.34, 0.05, sin(a) * 0.34), 0.09, Color("#8F8A84"), 0.9, false)
 	for ang in [0.6, -0.6]:
-		var log := _make_cyl_mi(fp + Vector3(0, 0.08, 0), 0.05, 0.5, Color("#6B3F1F"), 0.9)
-		log.rotation = Vector3(0, ang, PI * 0.5)
-		add_child(log)
+		var firewood := _make_cyl_mi(fp + Vector3(0, 0.08, 0), 0.05, 0.5, Color("#6B3F1F"), 0.9)
+		firewood.rotation = Vector3(0, ang, PI * 0.5)
+		add_child(firewood)
 	var f1 := _make_sphere_mi(fp + Vector3(0, 0.22, 0), 0.16, Color("#FF7A1A"), 0.5, true)
 	var f2 := _make_sphere_mi(fp + Vector3(0, 0.33, 0), 0.09, Color("#FFD34D"), 0.5, true)
 	add_child(f1)
@@ -446,7 +446,7 @@ func _build_banner(p: Vector3, col: Color, h: float) -> void:
 
 func _build_fence(a: Vector3, b: Vector3) -> void:
 	var length := a.distance_to(b)
-	var n := int(length / 0.42)
+	var n: int = max(1, int(length / 0.42))
 	for i in range(n + 1):
 		var p := a.lerp(b, float(i) / float(n))
 		_add_box(p + Vector3(0, 0.24, 0), Vector3(0.09, 0.48, 0.09), Color("#9A6233"), 0.9)

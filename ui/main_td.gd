@@ -138,10 +138,7 @@ func _build_top_bar() -> Control:
 		_btn_pause.text = "继续" if _bf.is_paused else "暂停"
 	)
 	var btn_restart := _make_cute_button("重开", Color("#EF4444"), Color("#F87171"), Color("#FFFFFF"), func():
-		_overlay.visible = false
-		_bf.reset_battle()
-		_btn_speed.text = "1x 速"
-		_btn_pause.text = "暂停"
+		_restart_battle()
 	)
 	var btn_lobby := _make_cute_button("大厅", Color("#FEF3C7"), Color("#FDE68A"), COL_BROWN, func():
 		get_tree().change_scene_to_file("res://ui/lobby.tscn")
@@ -282,8 +279,7 @@ func _build_overlay() -> void:
 	btn_row.add_theme_constant_override("separation", 14)
 
 	var btn_again := _make_cute_button("再战长坂坡", Color("#22C55E"), Color("#4ADE80"), Color("#FFFFFF"), func():
-		_overlay.visible = false
-		_bf.reset_battle()
+		_restart_battle()
 	)
 	btn_again.custom_minimum_size = Vector2(150, 44)
 	var btn_back := _make_cute_button("返回大厅", Color("#38BDF8"), Color("#7DD3FC"), Color("#FFFFFF"), func():
@@ -295,6 +291,13 @@ func _build_overlay() -> void:
 	btn_row.add_child(btn_back)
 	vbox.add_child(btn_row)
 	add_child(_overlay)
+
+
+func _restart_battle() -> void:
+	_overlay.visible = false
+	_bf.reset_battle()
+	_btn_speed.text = "1x 速"
+	_btn_pause.text = "暂停"
 
 
 func _process(_delta: float) -> void:

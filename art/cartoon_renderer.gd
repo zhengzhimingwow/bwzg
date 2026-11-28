@@ -213,7 +213,7 @@ static func draw_character(
 	sc: float,
 	anim_time: float,
 	atk_anim: float,
-	facing: float,
+	_facing: float,
 	tint: Color = Color.WHITE
 ) -> void:
 	var jump: float = -6.0 * atk_anim * sc

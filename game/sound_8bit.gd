@@ -2,19 +2,22 @@ class_name Sound8Bit
 extends Node
 
 const MIX_RATE := 22050.0
-var _player: AudioStreamPlayer
-var _generator: AudioStreamGenerator
+const POOL_SIZE := 4
+var _players: Array[AudioStreamPlayer] = []
+var _next_player: int = 0
 
 
 func _ready() -> void:
-	_generator = AudioStreamGenerator.new()
-	_generator.mix_rate = MIX_RATE
-	_generator.buffer_length = 0.35
+	for i in range(POOL_SIZE):
+		var gen := AudioStreamGenerator.new()
+		gen.mix_rate = MIX_RATE
+		gen.buffer_length = 0.25
 
-	_player = AudioStreamPlayer.new()
-	_player.stream = _generator
-	_player.volume_db = -11.0
-	add_child(_player)
+		var p := AudioStreamPlayer.new()
+		p.stream = gen
+		p.volume_db = -11.0
+		add_child(p)
+		_players.append(p)
 
 
 func play_attack(kind: String) -> void:
@@ -32,8 +35,9 @@ func play_attack(kind: String) -> void:
 
 
 func play_skill() -> void:
-	_push_sweep(440.0, 880.0, 0.10, 0.32, true)
-	_push_sweep(880.0, 1320.0, 0.14, 0.30, true)
+	var p := _acquire_player()
+	_push_sweep_on(p, 440.0, 880.0, 0.10, 0.32, true)
+	_push_sweep_on(p, 880.0, 1320.0, 0.14, 0.30, true)
 
 
 func play_deploy() -> void:
@@ -48,19 +52,29 @@ func play_gate_hit() -> void:
 	_push_sweep(180.0, 90.0, 0.16, 0.35, true)
 
 
+func _acquire_player() -> AudioStreamPlayer:
+	var p: AudioStreamPlayer = _players[_next_player]
+	_next_player = (_next_player + 1) % _players.size()
+	return p
+
+
 func _push_sweep(f0: float, f1: float, dur: float, amp: float, square: bool) -> void:
-	if not _player.playing:
-		_player.play()
-	var pb := _player.get_stream_playback() as AudioStreamGeneratorPlayback
+	_push_sweep_on(_acquire_player(), f0, f1, dur, amp, square)
+
+
+func _push_sweep_on(p: AudioStreamPlayer, f0: float, f1: float, dur: float, amp: float, square: bool) -> void:
+	if not p.playing:
+		p.play()
+	var pb := p.get_stream_playback() as AudioStreamGeneratorPlayback
 	if pb == null:
 		return
 	var frames: int = min(int(MIX_RATE * dur), pb.get_frames_available())
 	var phase: float = 0.0
 	for i in range(frames):
-		var p: float = float(i) / float(max(1, frames))
-		var freq: float = lerpf(f0, f1, p)
+		var t: float = float(i) / float(max(1, frames))
+		var freq: float = lerpf(f0, f1, t)
 		phase += TAU * freq / MIX_RATE
 		var raw: float = (1.0 if sin(phase) >= 0.0 else -1.0) if square else sin(phase)
-		var env: float = 1.0 - p
+		var env: float = 1.0 - t
 		var s: float = raw * amp * env
 		pb.push_frame(Vector2(s, s))

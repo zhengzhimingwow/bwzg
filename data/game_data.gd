@@ -324,7 +324,7 @@ static func generate_wave_plan(wave_idx: int) -> Dictionary:
 
 	# 按恒定战力预算抽取协同编队，确保每条激活路线至少有 1 支编队
 	var guard: int = 0
-	while used_power < budget and guard < 20:
+	while (used_power < budget or chosen_squads.size() < active_lanes.size()) and guard < 20:
 		guard += 1
 		var remain: int = budget - used_power
 		var candidates: Array[String] = []
@@ -333,6 +333,16 @@ static func generate_wave_plan(wave_idx: int) -> Dictionary:
 			if int(SQUADS[sid]["power"]) <= remain + 40:
 				candidates.append(sid)
 		if candidates.is_empty():
+			if chosen_squads.size() < active_lanes.size():
+				# 预算已满但仍有激活路线未分配编队时，补选编队池中战力最低的一支
+				var lightest: String = str(pool[0])
+				for sid_v in pool:
+					var sid := str(sid_v)
+					if int(SQUADS[sid]["power"]) < int(SQUADS[lightest]["power"]):
+						lightest = sid
+				chosen_squads.append(lightest)
+				used_power += int(SQUADS[lightest]["power"])
+				continue
 			if remain >= 80:
 				chosen_squads.append("blade_vanguard")
 				used_power += 100
@@ -377,7 +387,8 @@ static func generate_wave_plan(wave_idx: int) -> Dictionary:
 
 	var route_parts: PackedStringArray = []
 	for li in active_lanes:
-		route_parts.append(LANE_NAMES[li])
+		if lane_tags.has(li):
+			route_parts.append(LANE_NAMES[li])
 
 	return {
 		"title": "%s（来袭：%s）" % [str(cfg["title"]), " + ".join(route_parts)],

@@ -40,17 +40,8 @@ var _last_upgrade_ms: int = 0
 var _float_upg_rect: Rect2 = Rect2()
 var _upcoming_plan: Dictionary = {}
 var _sfx: Sound8Bit
-var _terrain_tex: ImageTexture
 var _anim_time: float = 0.0
 var _ambient_leaves: Array[Dictionary] = []
-
-# 装饰松树坐标（避开路径与点将台）
-const PINE_TREES: Array[Vector2] = [
-	Vector2(65, 50), Vector2(250, 60), Vector2(440, 52), Vector2(680, 48), Vector2(885, 65),
-	Vector2(95, 650), Vector2(280, 650), Vector2(475, 655), Vector2(730, 655), Vector2(930, 620),
-	Vector2(365, 255), Vector2(540, 235), Vector2(770, 460), Vector2(215, 435), Vector2(980, 170),
-	Vector2(985, 535)
-]
 
 
 func _ready() -> void:
@@ -89,6 +80,9 @@ func reset_battle() -> void:
 	game_ended = false
 	placing_general_id = ""
 	selected_pad_idx = -1
+	_shake_time = 0.0
+	_shake_amp = 0.0
+	_float_upg_rect = Rect2()
 	units.clear()
 	enemies.clear()
 	projectiles.clear()
@@ -105,7 +99,7 @@ func reset_battle() -> void:
 
 
 func start_next_wave() -> void:
-	if game_ended:
+	if game_ended or wave_active:
 		return
 	if current_wave_idx + 1 >= GameData.WAVES.size():
 		return
@@ -418,7 +412,7 @@ func _update_fire_zones(dt: float) -> void:
 			var fpos: Vector2 = fz["pos"]
 			var frad: float = float(fz["radius"])
 			var fdmg: float = float(fz["dps"]) * 0.4
-			for e in enemies:
+			for e in enemies.duplicate():
 				if (e["pos"] as Vector2).distance_to(fpos) <= frad:
 					_damage_enemy(e, fdmg, true, Color("#FB923C"), null)
 					e["burn_timer"] = max(float(e["burn_timer"]), 2.5)
@@ -598,6 +592,27 @@ func _perform_attack(u: Dictionary, target: Dictionary) -> void:
 func _cast_skill(u: Dictionary) -> bool:
 	if float(u["energy"]) < float(u["max_energy"]):
 		return false
+	var gen_id: String = str(u["id"])
+	var upos: Vector2 = u["pos"]
+	var urange: float = float(u["range"])
+
+	# 近身/范围绝技必须确认技能范围内确有敌军，防止误按 Space 空放
+	var aoe_mult := 0.0
+	match gen_id:
+		"guanyu": aoe_mult = 1.25
+		"zhangfei": aoe_mult = 1.38
+		"zhaoyun": aoe_mult = 1.45
+		"zhugeliang": aoe_mult = 1.60
+	if aoe_mult > 0.0:
+		var has_in_range := false
+		for e in enemies:
+			if upos.distance_to(e["pos"]) <= urange * aoe_mult:
+				has_in_range = true
+				break
+		if not has_in_range:
+			_spawn_float_text(upos + Vector2(0, -28), "射程内无敌军!", Color("#FCA5A5"))
+			return false
+
 	var target := _find_target(u)
 	if target.is_empty() and not enemies.is_empty():
 		target = enemies[0]
@@ -609,10 +624,7 @@ func _cast_skill(u: Dictionary) -> bool:
 	_sfx.play_skill()
 	_trigger_shake(0.22, 5.5)
 
-	var gen_id: String = str(u["id"])
-	var upos: Vector2 = u["pos"]
 	var dmg: float = float(u["damage"])
-	var urange: float = float(u["range"])
 	var skill_name: String = str(GameData.GENERALS[gen_id]["skill_name"])
 	_spawn_float_text(upos + Vector2(0, -34), "【%s】!" % skill_name, Color("#FEF08A"))
 
@@ -663,20 +675,17 @@ func _cast_skill(u: Dictionary) -> bool:
 					hits += 1
 
 		"zhaoyun":
-			# 七进七出：银色枪影高速连斩 6 次
-			var strikes: int = 0
-			var candidates: Array[Dictionary] = []
-			for e in enemies:
-				if upos.distance_to(e["pos"]) <= urange * 1.45:
-					candidates.append(e)
-			if candidates.is_empty():
-				candidates.append(target)
+			# 七进七出：银色枪影高速连斩 6 次，动态索敌避免打空已死目标
 			for s in range(6):
-				var t_e: Dictionary = candidates[s % candidates.size()]
-				if float(t_e["hp"]) > 0.0:
-					vfx.append({"type": "beam", "p0": upos, "p1": t_e["pos"], "color": Color("#F1F5F9"), "t": 0.0, "dur": 0.25})
-					_damage_enemy(t_e, dmg * 2.2, true, Color("#E2E8F0"), u)
-					strikes += 1
+				var live_in_range: Array[Dictionary] = []
+				for e in enemies:
+					if float(e["hp"]) > 0.0 and upos.distance_to(e["pos"]) <= urange * 1.45:
+						live_in_range.append(e)
+				if live_in_range.is_empty():
+					break
+				var t_e: Dictionary = live_in_range[s % live_in_range.size()]
+				vfx.append({"type": "beam", "p0": upos, "p1": t_e["pos"], "color": Color("#F1F5F9"), "t": 0.0, "dur": 0.25})
+				_damage_enemy(t_e, dmg * 2.2, true, Color("#E2E8F0"), u)
 
 		"zhouyu":
 			# 火烧赤壁：目标区域铺设持续 6 秒火海
