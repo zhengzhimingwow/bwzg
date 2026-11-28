@@ -1,0 +1,20 @@
+# Godot 4+ specific ignores
+.godot/
+*.translation
+
+# Mono / C# (if added later)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Exports & builds
+export/
+build/
+*.exe
+*.pck
+*.zip
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
