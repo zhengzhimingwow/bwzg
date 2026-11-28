@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_NAME="保卫主公·长坂坡"
+APP_NAME="保卫主公"
 APP_DIR="$HOME/Desktop/${APP_NAME}.app"
 ICON_PNG="$PROJECT_DIR/icon.png"
 
