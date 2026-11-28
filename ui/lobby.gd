@@ -804,10 +804,11 @@ func _build_minimal_overlay() -> void:
 	top_left.add_child(hb)
 	_hud.add_child(top_left)
 
-	var btn_quit := _pill_btn("退出", Color("#EF4444"), Color("#F87171"), func(): get_tree().quit())
-	btn_quit.position = Vector2(1312, 22)
-	btn_quit.custom_minimum_size = Vector2(86, 42)
-	_hud.add_child(btn_quit)
+	if not OS.has_feature("web"):
+		var btn_quit := _pill_btn("退出", Color("#EF4444"), Color("#F87171"), func(): get_tree().quit())
+		btn_quit.position = Vector2(1312, 22)
+		btn_quit.custom_minimum_size = Vector2(86, 42)
+		_hud.add_child(btn_quit)
 
 	for st in STAGES:
 		var tag := PanelContainer.new()
