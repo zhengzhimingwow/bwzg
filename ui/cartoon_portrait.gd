@@ -16,9 +16,12 @@ func setup(p_char_id: String, p_bg: Color) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Color("#4A2E14"))
-	draw_rect(r.grow(-2.0), Color("#F59E0B"))
-	draw_rect(r.grow(-4.0), bg_color)
+	draw_rect(r.grow(-2.0), Color("#E5A93B"))
+	var inner := r.grow(-4.0)
+	draw_rect(inner, bg_color)
+	# PvZ 卡牌底部的嫩绿草地色带
+	draw_rect(Rect2(inner.position.x, inner.end.y - inner.size.y * 0.26, inner.size.x, inner.size.y * 0.26), Color("#86D854", 0.55))
 	if not char_id.is_empty():
 		var tex := CartoonRenderer.get_portrait_tex(char_id)
 		if tex != null:
-			draw_texture_rect(tex, r.grow(-4.0), false)
+			draw_texture_rect(tex, inner.grow(-1.0), false)

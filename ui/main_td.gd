@@ -29,14 +29,14 @@ var _overlay: PanelContainer
 var _overlay_title: Label
 var _selected_unit_ref: Dictionary = {}
 
-# 《保卫萝卜》明快奶白圆角卡通配色
-const COL_BG := Color("#5EB847")
-const COL_CREAM := Color("#FFFDF5")
-const COL_CREAM_ALT := Color("#FEF3C7")
-const COL_BORDER := Color("#4A2E14")
-const COL_GOLD := Color("#F59E0B")
-const COL_BROWN := Color("#4A2E14")
-const COL_MUTED := Color("#785535")
+# 《植物大战僵尸》经典暖木卡槽 + 奶油金边卡牌配色
+const COL_BG := Color("#4A2B13")
+const COL_CREAM := Color("#FFF9E6")
+const COL_CREAM_ALT := Color("#FEF0C7")
+const COL_BORDER := Color("#3B2210")
+const COL_GOLD := Color("#D99B38")
+const COL_BROWN := Color("#3B2210")
+const COL_MUTED := Color("#6D4B2A")
 
 
 func _ready() -> void:

@@ -847,13 +847,16 @@ func _find_enemy_by_uid(uid: int) -> Dictionary:
 	return {}
 
 
-# ==================== 像素风古代关隘渲染 ====================
+# ==================== 《植物大战僵尸》风 2D 手绘卡通渲染 ====================
+
+var _shake_off: Vector2 = Vector2.ZERO
+
 
 func _draw() -> void:
-	var shake_off := Vector2.ZERO
+	_shake_off = Vector2.ZERO
 	if _shake_time > 0.0:
-		shake_off = Vector2(randf_range(-_shake_amp, _shake_amp), randf_range(-_shake_amp, _shake_amp))
-	draw_set_transform(shake_off, 0.0, Vector2.ONE)
+		_shake_off = Vector2(randf_range(-_shake_amp, _shake_amp), randf_range(-_shake_amp, _shake_amp))
+	draw_set_transform(_shake_off, 0.0, Vector2.ONE)
 
 	_draw_terrain()
 	_draw_pads()
@@ -886,31 +889,16 @@ func _draw_terrain() -> void:
 
 
 func _draw_pads() -> void:
+	var placing: bool = not placing_general_id.is_empty()
 	for idx in range(GameData.DEPLOY_PADS.size()):
 		var p: Vector2 = GameData.DEPLOY_PADS[idx]
 		var occupied: bool = not _get_unit_on_pad(idx).is_empty()
 		var hovered: bool = (p.distance_to(hover_pos) <= 28.0)
 
-		# 保卫萝卜风：清新奶白金边圆石点将台
-		var fill_col := Color("#FFFDF5")
-		var ring_col := Color("#D9A043")
-		if idx == selected_pad_idx:
-			fill_col = Color("#FEF08A")
-			ring_col = Color("#F59E0B")
-		elif not placing_general_id.is_empty() and not occupied:
-			fill_col = Color("#BBF7D0") if hovered else Color("#DCFCE7")
-			ring_col = Color("#16A34A")
-
-		draw_circle(p + Vector2(0, 3), 22.0, Color(0.14, 0.30, 0.10, 0.32))
-		draw_circle(p, 21.5, CartoonRenderer.OUTLINE)
-		draw_circle(p, 19.2, ring_col)
-		draw_circle(p, 15.8, fill_col)
-		if not occupied:
-			draw_line(p + Vector2(-6, 0), p + Vector2(6, 0), ring_col, 2.8, true)
-			draw_line(p + Vector2(0, -6), p + Vector2(0, 6), ring_col, 2.8, true)
+		CartoonRenderer.draw_pad(self, p, occupied, idx == selected_pad_idx, placing, hovered, _anim_time)
 
 		# 放置时的射程预览
-		if hovered and not placing_general_id.is_empty() and not occupied:
+		if hovered and placing and not occupied:
 			var cfg: Dictionary = GameData.GENERALS[placing_general_id]
 			var r: float = float(cfg["range"])
 			draw_circle(p, r, Color(0.80, 0.65, 0.32, 0.14))
@@ -931,7 +919,10 @@ func _draw_units() -> void:
 	_float_upg_rect = Rect2()
 	var selected_unit_for_btn: Dictionary = {}
 
-	for u in units:
+	var sorted_units := units.duplicate()
+	sorted_units.sort_custom(func(a, b): return float((a["pos"] as Vector2).y) < float((b["pos"] as Vector2).y))
+
+	for u in sorted_units:
 		var pos: Vector2 = u["pos"]
 		var is_sel: bool = (int(u["pad_idx"]) == selected_pad_idx)
 		if is_sel:
@@ -940,35 +931,39 @@ func _draw_units() -> void:
 			draw_circle(pos, r, Color(0.90, 0.76, 0.42, 0.12))
 			draw_arc(pos, r, 0.0, TAU, 56, Color(0.92, 0.78, 0.40, 0.85), 2.2, true)
 
+		# 满怒气脚下金光脉冲环
+		var e_ratio: float = clamp(float(u["energy"]) / float(u["max_energy"]), 0.0, 1.0)
+		if e_ratio >= 1.0:
+			var pulse_r: float = 31.0 + sin(_anim_time * 8.0) * 3.0
+			draw_arc(pos + Vector2(0, 4.0), pulse_r, 0.0, TAU, 32, Color("#FACC15"), 2.8, true)
+
 		CartoonRenderer.draw_character(
 			self,
 			str(u["id"]),
 			pos,
-			1.05,
+			0.96,
 			_anim_time,
 			float(u["attack_anim"]),
-			float(u["facing"])
+			float(u["facing"]),
+			Color.WHITE,
+			_shake_off
 		)
 
-		# 动态测宽居中名字与星级铭牌（彻底避免 4 星溢出）
+		# 动态测宽居中名字与星级铭牌
 		var stars := "★".repeat(int(u["level"]))
 		var label_txt := "%s%s" % [str(u["name"]), stars]
 		var txt_w: float = font.get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		var box_w: float = txt_w + 12.0
-		var box_rect := Rect2(pos.x - box_w * 0.5, pos.y - 52.0, box_w, 17.0)
-		draw_rect(box_rect, Color(0.10, 0.08, 0.06, 0.86))
-		draw_rect(box_rect, Color(0.72, 0.57, 0.32, 0.65), false, 1.0)
-		draw_string(font, Vector2(pos.x - txt_w * 0.5, pos.y - 39.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#F3DFB2"))
+		var box_rect := Rect2(pos.x - box_w * 0.5, pos.y - 84.0, box_w, 17.0)
+		draw_rect(box_rect, Color(0.24, 0.14, 0.07, 0.90))
+		draw_rect(box_rect, Color("#E5A93B"), false, 1.4)
+		draw_string(font, Vector2(pos.x - txt_w * 0.5, pos.y - 71.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#FEF3C7"))
 
-		# 技能能量条（满时亮金光环）
-		var e_ratio: float = clamp(float(u["energy"]) / float(u["max_energy"]), 0.0, 1.0)
-		var bar_pos := pos + Vector2(-19, 23)
-		draw_rect(Rect2(bar_pos, Vector2(38, 6)), Color("#14100C"))
-		var bar_col := Color("#E5C47B") if e_ratio >= 1.0 else Color("#38BDF8")
-		draw_rect(Rect2(bar_pos + Vector2(1, 1), Vector2(36.0 * e_ratio, 4)), bar_col)
-		if e_ratio >= 1.0:
-			var pulse_r: float = 30.0 + sin(_anim_time * 8.0) * 2.5
-			draw_arc(pos + Vector2(0, -4.0), pulse_r, 0.0, TAU, 32, Color("#E5C47B"), 2.2, true)
+		# 技能能量条
+		var bar_pos := pos + Vector2(-20, 16)
+		draw_rect(Rect2(bar_pos, Vector2(40, 6)), Color("#24150B"))
+		var bar_col := Color("#FACC15") if e_ratio >= 1.0 else Color("#38BDF8")
+		draw_rect(Rect2(bar_pos + Vector2(1, 1), Vector2(38.0 * e_ratio, 4)), bar_col)
 
 	# 选中武将头顶快捷「升阶」悬浮按钮（画在最上层避免被其他武将遮挡）
 	if not selected_unit_for_btn.is_empty():
@@ -978,32 +973,40 @@ func _draw_units() -> void:
 			var cost: int = get_upgrade_cost(selected_unit_for_btn)
 			var can_afford: bool = gold >= cost
 			var btn_txt := "▲ 升阶 %d粮" % cost
-			var bw: float = max(86.0, font.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0)
-			var bh: float = 24.0
+			var bw: float = max(88.0, font.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0)
+			var bh: float = 25.0
 			var bx: float = clamp(upos.x - bw * 0.5, 6.0, GameData.MAP_SIZE.x - bw - 6.0)
-			var by: float = max(6.0, upos.y - 80.0)
+			var by: float = max(6.0, upos.y - 112.0)
 			_float_upg_rect = Rect2(bx, by, bw, bh)
 			var hovered: bool = _float_upg_rect.has_point(hover_pos)
 
-			var bg_c := Color("#234E36") if can_afford else Color("#241F1B")
+			var bg_c := Color("#16A34A") if can_afford else Color("#3D2B1F")
 			if can_afford and hovered:
-				bg_c = Color("#2F6B49")
-			var border_c := Color("#E5C47B") if can_afford else Color("#5C5246")
-			var txt_c := Color("#FFF7DC") if can_afford else Color("#8A7F72")
+				bg_c = Color("#22C55E")
+			var border_c := Color("#FDE047") if can_afford else Color("#6B5544")
+			var txt_c := Color("#FFFFFF") if can_afford else Color("#A89584")
 
-			draw_rect(_float_upg_rect.grow(1.5), Color("#0E0B09"))
+			draw_rect(_float_upg_rect.grow(1.8), CartoonRenderer.OUTLINE)
 			draw_rect(_float_upg_rect, bg_c)
 			draw_rect(_float_upg_rect, border_c, false, 1.5)
 			var tw: float = font.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			draw_string(font, Vector2(bx + (bw - tw) * 0.5, by + 16.5), btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt_c)
+			draw_string(font, Vector2(bx + (bw - tw) * 0.5, by + 17.0), btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt_c)
 
 
 func _draw_enemies() -> void:
-	for e in enemies:
+	# 按 Y 坐标排序，营造 2.5D 自然前后遮挡层次
+	var sorted_enemies := enemies.duplicate()
+	sorted_enemies.sort_custom(func(a, b): return float((a["pos"] as Vector2).y) < float((b["pos"] as Vector2).y))
+
+	for e in sorted_enemies:
 		var pos: Vector2 = e["pos"]
 		var is_boss: bool = bool(e["is_boss"])
-		var sc: float = 1.35 if is_boss else 0.92
-		var bob: float = abs(sin(float(e["bob_phase"]))) * 3.5
+		var sc: float = 1.18 if is_boss else 0.92
+		var bob: float = abs(sin(float(e["bob_phase"]))) * (2.0 if str(e["id"]) == "chariot" else 4.0)
+
+		# 战鼓加速疾风环
+		if float(e["haste_timer"]) > 0.0:
+			draw_arc(pos + Vector2(0, 6.0), 22.0 * sc, 0.0, TAU, 20, Color("#FDE047", 0.78), 2.2, true)
 
 		var tint := Color.WHITE
 		if float(e["hit_flash"]) > 0.1:
@@ -1021,19 +1024,27 @@ func _draw_enemies() -> void:
 			_anim_time,
 			0.0,
 			1.0,
-			tint
+			tint,
+			_shake_off
 		)
 
-		# 眩晕标记
+		var head_y: float = -102.0 * sc if is_boss else -62.0 * sc
+
+		# PvZ 风格头顶旋转眩晕小金星
 		if float(e["stun_timer"]) > 0.0:
-			draw_arc(pos + Vector2(0, -34 * sc), 9.0, 0.0, TAU, 16, Color("#FACC15"), 2.5, true)
+			var star_c := pos + Vector2(0, head_y - 6.0)
+			for k in range(3):
+				var a: float = _anim_time * 6.0 + float(k) * (TAU / 3.0)
+				var sp := star_c + Vector2(cos(a) * 14.0, sin(a) * 5.0)
+				draw_circle(sp, 3.8, CartoonRenderer.OUTLINE)
+				draw_circle(sp, 2.4, Color("#FDE047"))
 
 		# 血条
-		var bw: float = 56.0 if is_boss else 32.0
-		var bh: float = 7.0 if is_boss else 5.0
+		var bw: float = 64.0 if is_boss else 36.0
+		var bh: float = 7.0 if is_boss else 5.5
 		var hp_ratio: float = clamp(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
-		var bpos := pos + Vector2(-bw * 0.5, -34.0 * sc - 8.0)
-		draw_rect(Rect2(bpos, Vector2(bw, bh)), Color("#1E1612"))
+		var bpos := pos + Vector2(-bw * 0.5, head_y - 10.0)
+		draw_rect(Rect2(bpos, Vector2(bw, bh)), Color("#24150B"))
 		draw_rect(Rect2(bpos + Vector2(1, 1), Vector2((bw - 2.0) * hp_ratio, bh - 2.0)), Color("#DC2626") if is_boss else Color("#EF4444"))
 
 
